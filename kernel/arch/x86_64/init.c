@@ -8,7 +8,7 @@ void test_ppm_func(uint64_t mem_map, uint64_t mem_map_size, uint64_t descriptor_
 
     uint64_t page = palloc();
     if (page) {
-        kernel_panic("Allocated before PMM init");
+        kernel_panic("Allocated before PMM init", 0);
     }
     print("[+] Allocation blocked before init\n");
     for (uint64_t i = 0; i < 15; i++) {
@@ -26,7 +26,7 @@ void test_ppm_func(uint64_t mem_map, uint64_t mem_map_size, uint64_t descriptor_
     page = palloc();
 
     if (!page) {
-        kernel_panic("Allocation failed");
+        kernel_panic("Allocation failed", 0);
     }
     print("Allocated page: ");
     print_hex_((uint64_t)page);
@@ -38,7 +38,7 @@ void test_ppm_func(uint64_t mem_map, uint64_t mem_map_size, uint64_t descriptor_
 
     print_hex_(get_free_pages());
     if (get_free_pages() != before) {
-        kernel_panic("Page count mismatch");
+        kernel_panic("Page count mismatch", 0);
     }
 
     print("\n[+] PMM test passed\n");
@@ -113,7 +113,6 @@ void init_cpu() {
     pic_init(0x20, 0x28);
     
     // PIT aswell for APIC
-    pic_enable(1);
     pit_count(0, 100); // IRQ 0, 100 count
 
     /*if (support_x2apic) {

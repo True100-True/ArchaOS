@@ -228,11 +228,11 @@ static void print_uint(unsigned int value) {
     if (value >= 10)
         print_uint(value / 10);
 
-    Putchar('0' + (value % 10), 0xffffffff, 0x00102030, current_font);
+    Putchar('0' + (value % 10), STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
 }
 static void print_int(int value) {
     if (value < 0) {
-        Putchar('-', 0xffffffff, 0x00102030, current_font);
+        Putchar('-', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
         unsigned int n = 0u - (unsigned int)value;
         print_uint(n);
     } else {
@@ -240,18 +240,18 @@ static void print_int(int value) {
     }
 }
 static void print_hex(unsigned int value) {
-    Putchar('0', 0xffffffff, 0x00102030, current_font);
-    Putchar('x', 0xffffffff, 0x00102030, current_font);
+    Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+    Putchar('x', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
     for (int i = 7; i >= 0; i--) {
         Putchar(
             hex_chars[(value >> (i * 4)) & 0xF],
-            0xffffffff, 0x00102030, current_font
+            STDIO_FOREGROUND, STDIO_BACKGROUND, current_font
         );
     }
 }
 static void print_char(const char* to_print ) {
     while (*to_print) {
-        Putchar(*to_print, 0xffffffff, 0x00102030, current_font);
+        Putchar(*to_print, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
         to_print++;
     }
 }
@@ -259,7 +259,7 @@ static void print_u64(uint64_t value) {
     char buf[20]; 
     int i = 0; 
     if (value == 0) { 
-        Putchar('0', 0xffffffff, 0x00102030, current_font); 
+        Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
         return; 
     } 
     while (value) { 
@@ -267,15 +267,15 @@ static void print_u64(uint64_t value) {
         value /= 10; 
     } 
     while (i--) 
-    Putchar(buf[i], 0xffffffff, 0x00102030, current_font); 
+    Putchar(buf[i], STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
 }
 static void print_u64_hex(uint64_t value) {
-    Putchar('0', 0xffffffff, 0x00102030, current_font);
-    Putchar('x', 0xffffffff, 0x00102030, current_font);
+    Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+    Putchar('x', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
     for (int i = 15; i >= 0; i--) {
         Putchar(
             hex_chars[(value >> (i * 4)) & 0xF],
-            0xffffffff, 0x00102030, current_font
+            STDIO_FOREGROUND, STDIO_BACKGROUND, current_font
         );
     }
 }
@@ -284,16 +284,22 @@ static void print_u64_hex(uint64_t value) {
 // why the fuck does he make a putchar function
 // that can print colorfully just to blind it with fake values?
 // this is a demo of the stdio.h its experimental
-// after a while I will try to somehow make this work with ansii codes 
+// after a while I will try to somehow make this work with ansii codes
+void vaprint(const char *format, va_list args);
+
 void print(const char *format, ...) {
-    if(framebuffer_pb == NULL)
-        return;
     va_list args;
     va_start(args, format);
+    vaprint(format, args);
+    va_end(args);
+}
 
+void vaprint(const char *format, va_list args) {
+    if(framebuffer_pb == NULL)
+        return;
     while(*format) {
         if (*format != '%') {
-            Putchar(*format, 0xffffffff, 0x00102030, current_font); // default background and foreground
+            Putchar(*format, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); // default background and foreground
             format++;
             continue;
         }
@@ -330,15 +336,15 @@ void print(const char *format, ...) {
                     print_u64_hex(value);
                     format += 2;
                 } else {
-                    Putchar('%', 0xffffffff, 0x00102030, current_font);
-                    Putchar('l', 0xffffffff, 0x00102030, current_font);
+                    Putchar('%', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+                    Putchar('l', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
                     format++;
                 }
                 break;
             } case '%': break;
             default:
-                Putchar('%', 0xffffffff, 0x00102030, current_font);
-                Putchar(*format, 0xffffffff, 0x00102030, current_font);
+                Putchar('%', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+                Putchar(*format, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
                 format += 2;
                 continue; // idk how this behaves in switch (skips while OR switch)
         }
@@ -436,6 +442,10 @@ void format(char *buffer, size_t size, const char *fmt, ...) {
     *out = '\0';
 
     va_end(args);
+}
+
+void putchar(char c) {
+    Putchar(c, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
 }
 
 void print_hex_(unsigned int num) {

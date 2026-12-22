@@ -5,6 +5,7 @@
 #include "../cpu/msr/msr.h" // For wrmsr and rdmsr
 #include "../../../lib/stdbool.h" // for return type of bool
 #include "../cpu/gdt/gdt.h" // For get_cs and get_ds
+#include "../cpu/tss/tss.h"
 
 
 // This basicly controls everything not only applications do stuff but aswell as
@@ -16,7 +17,19 @@
 #define MSR_STAR  0xC0000081
 #define MSR_LSTAR 0xC0000082
 #define MSR_FMASK 0xC0000084
-static SYSCALL_HANDLER syscalls[SYSCALL_COUNT] = { 0 };
+#define MSR_GS_BASE 0xC0000101
+#define MSR_KERNEL_GS_BASE 0xC0000102
+
+#define SYSCALL_STACK_SIZE (16 * 1024)
+
+typedef struct syscall_cpu_state {
+    uint64_t kernel_rsp;
+    uint64_t user_rsp;
+} syscall_cpu_state_t;
+
+static syscall_handler syscalls[SYSCALL_COUNT] = { 0 };
+static syscall_cpu_state_t syscall_cpu_state;
+static uint8_t syscall_stack[SYSCALL_STACK_SIZE] __attribute__((aligned(16)));
 
 //// Basic syscalls (write protected, NOT removable OR configurable)
 
@@ -44,30 +57,35 @@ void _init_syscalls(void) {
 
     */
 
-      // Enable IA32_EFER.SCE.
+    // Enable IA32_EFER.SCE.
     wrmsr(MSR_EFER, rdmsr(MSR_EFER) | 1);
-    // Set up the segments for syscall/sysret.
-    uint64_t star = rdmsr(MSR_STAR);
-    star |= (uint64_t)KERNEL_CS << 32;
-    star |= (uint64_t)USER_CS << 48;
+    uint64_t star = ((uint64_t)KERNEL_CS << 32) |
+                    ((uint64_t)(USER_CS - 16) << 48);
     wrmsr(MSR_STAR, star);
     wrmsr(MSR_LSTAR, (uint64_t)&syscall_entry);
-    wrmsr(MSR_FMASK, 0);
+    wrmsr(MSR_FMASK, (1ULL << 9) | (1ULL << 8) | (1ULL << 10));
+
+    syscall_cpu_state.kernel_rsp =
+        ((uint64_t)(uintptr_t)syscall_stack + sizeof(syscall_stack)) & ~0xFULL;
+    syscall_cpu_state.user_rsp = 0;
+    set_tss_rsp0(syscall_cpu_state.kernel_rsp);
+    wrmsr(MSR_GS_BASE, 0);
+    wrmsr(MSR_KERNEL_GS_BASE, (uint64_t)(uintptr_t)&syscall_cpu_state);
 }
 
 // TODO: Proper FLAGS check !!!
 
-enum syscall_return assign_syscall_handler(SYSCALL_HANDLER handler) {
+enum syscall_return assign_syscall_handler(syscall_handler handler) {
     if (handler.ID >= SYSCALL_COUNT || handler.function == 0) {
         return SYSCALL_INVALID;
     } else if (syscalls[handler.ID].FLAGS & SYSCALL_FLAG_EXISTS) {
         return SYSCALL_TAKEN;
     }
-    // Follows the SYSCALL_HANDLER structure
+    // Follows the syscall_handler structure
     syscalls[handler.ID] = handler;
     return SYSCALL_SUCCESS;
 }
-enum syscall_return remove_syscall_handler(SYSCALL_HANDLER handler) {
+enum syscall_return remove_syscall_handler(syscall_handler handler) {
     if (handler.ID >= SYSCALL_COUNT) {
         return SYSCALL_INVALID;
     }
@@ -82,7 +100,7 @@ enum syscall_return assign_syscall(uint64_t id, syscall_fn function, uint64_t FL
         return SYSCALL_TAKEN;
     }
     
-    // Follows the SYSCALL_HANDLER structure
+    // Follows the syscall_handler structure
     syscalls[id].ID = id;
     syscalls[id].function = function;
     syscalls[id].FLAGS = FLAGS;
@@ -101,43 +119,35 @@ enum syscall_return remove_syscall(uint64_t id) {
 //// SYSCALL functions burned by default
 
 // assign syscall wrapper
-enum syscall_return assign_syscall_usermode(
-    uint64_t ARG1, uint64_t ARG2, uint64_t ARG3,
-uint64_t ARG4, uint64_t ARG5, uint64_t ARG6) {
-    // ARG1 -> desired SYSCALL_HANDLER ID (pointer!!)
+enum syscall_return assign_syscall_usermode(syscall_arg args) {
+    // ARG1 -> desired syscall_handler ID (pointer!!)
     // rest is ignored
-    SYSCALL_HANDLER *sys_handler = (SYSCALL_HANDLER *)(uintptr_t)ARG1;
+    syscall_handler *sys_handler = (syscall_handler *)(uintptr_t)args.arg1;
     return assign_syscall(sys_handler->ID, sys_handler->function, sys_handler->FLAGS);
 }
 
 // remove syscall wrapper
-enum syscall_return remove_syscall_usermode(
-    uint64_t ARG1, uint64_t ARG2, uint64_t ARG3,
-uint64_t ARG4, uint64_t ARG5, uint64_t ARG6) {
-    // ARG1 -> desired SYSCALL_HANDLER ID (pointer!!)
+enum syscall_return remove_syscall_usermode(syscall_arg args) {
+    // ARG1 -> desired syscall_handler ID (pointer!!)
     // rest is ignored
-    SYSCALL_HANDLER *sys_handler = (SYSCALL_HANDLER *)(uintptr_t)ARG1;
+    syscall_handler *sys_handler = (syscall_handler *)(uintptr_t)args.arg1;
     return remove_syscall(sys_handler->ID);
 }
 
 // get information about X function
-SYSCALL_HANDLER return_syscall_usermode(    
-    uint64_t ARG1, uint64_t ARG2, uint64_t ARG3,
-uint64_t ARG4, uint64_t ARG5, uint64_t ARG6) {
+syscall_handler return_syscall_usermode(syscall_arg args) {
     // ARG1 -> desired SYSCALLs ID
     // If syscall ID is too big, return the 2047 ID :)
     // rest is ignored
-    uint64_t syscall_id = ARG1;
-    if (syscall_id > SYSCALL_COUNT)
+    uint64_t syscall_id = args.arg1;
+    if (syscall_id >= SYSCALL_COUNT)
         return syscalls[2048-1];
     return syscalls[syscall_id];
 }
 
 
 // TODO: properly check return statuses
-void syscall_config_mode(
-    uint64_t ARG1, uint64_t ARG2, uint64_t ARG3,
-    uint64_t ARG4, uint64_t ARG5, uint64_t ARG6) {
+void syscall_config_mode(syscall_arg args) {
     // Should not be configurable
     // When triggering syscall config mode, 3 services will appear
     // service 1. assign syscall (ID: 2046)
@@ -154,6 +164,7 @@ void syscall_config_mode(
     remove_syscall(2046);
     remove_syscall(2047);
     remove_syscall(2048);
+    // should be empty either way, but to be sure
 
     // Means: Assign syscall on ID 2046, function assign_syscall_usermode with flags: exists, only kernel can modify
     unsigned int flags = SYSCALL_FLAG_EXISTS | SYSCALL_FLAG_KERNEL_ONLY;
@@ -165,20 +176,35 @@ void syscall_config_mode(
 // Parsing syscalls
 
 struct syscall_frame {
-    uint64_t ID;  // RAX
-    uint64_t ARG1;  // RDI
-    uint64_t ARG2;  // RSI
-    uint64_t ARG3;  // RDX
-    uint64_t ARG4;  // R10
-    uint64_t ARG5;   // R8
-    uint64_t ARG6;   // R9
+    uint64_t r15;
+    uint64_t r14;
+    uint64_t r13;
+    uint64_t r12;
+    uint64_t r11;
+    uint64_t r10;
+    uint64_t r9;
+    uint64_t r8;
+    uint64_t rbp;
+    uint64_t rdi;
+    uint64_t rsi;
+    uint64_t rdx;
+    uint64_t rcx;
+    uint64_t rbx;
+    uint64_t rax;
 };
 
 uint64_t syscall_dispatch(struct syscall_frame *f) {
-    if (f->ID > SYSCALL_COUNT || syscalls[f->ID].ID == 0 || syscalls[f->ID].FLAGS & SYSCALL_FLAG_EXISTS) {
+    if (f == NULL || f->rax >= SYSCALL_COUNT ||
+        !(syscalls[f->rax].FLAGS & SYSCALL_FLAG_EXISTS) ||
+        syscalls[f->rax].function == NULL) {
         return SYSCALL_INVALID; // Work on return types and stuff
     }
-    return syscalls[f->ID].function(f->ARG1, f->ARG2, f->ARG3, f->ARG4, f->ARG5, f->ARG6);
+    syscall_arg args = {f->rdi, f->rsi, f->rdx, f->r10, f->r8, f->r9};
+    return syscalls[f->rax].function(args);
+}
+
+void syscall_set_kernel_stack(uint64_t rsp) {
+    syscall_cpu_state.kernel_rsp = rsp;
 }
 
 // SYSCALL initialize
@@ -199,7 +225,7 @@ bool init_syscalls() {
     _init_syscalls();
     
     // Clear syscalls buffer
-    memset(syscalls, 0, SYSCALL_COUNT);
+    memset(syscalls, 0, sizeof(syscalls));
 
     // assign configuration syscall
     // ID 2049 is reserved for configuration mode

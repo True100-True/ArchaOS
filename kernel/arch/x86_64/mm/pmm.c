@@ -229,7 +229,7 @@ void init_pmm(uint64_t mem_map, uint64_t mem_map_size, uint64_t descriptor_size)
     } 
 
     if (bitmap_addr == 0)
-        kernel_panic("No room for PMM bitmap");
+        kernel_panic("No room for PMM bitmap", 0);
 
     bitmap = (void *)bitmap_addr;
     memset((void *)bitmap, 0xFF, sizeof_bitmap);

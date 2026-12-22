@@ -46,7 +46,6 @@ grab_context:
 
     iretq
 
-
 restore_context:
     mov rsp, rdi
 

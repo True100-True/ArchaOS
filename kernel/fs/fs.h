@@ -42,6 +42,7 @@ enum FS_RETURN {
 struct file {
     uint64_t id;
     char *name;
+    char* full_path;
     struct file *parent;
     struct file *children;
     struct file *next;
@@ -68,6 +69,7 @@ void init_fs(BootInfo *boot);
 // Discovery
 
 enum FS_RETURN list_files(const char *path, struct file** list);
+enum FS_RETURN get_file(const char *path, struct file **result);
 
 // Helpers
 // Now not used, but I will need it later

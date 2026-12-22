@@ -12,6 +12,9 @@ BOOT_DISK_SIZE = 260M
 
 RAMDISK = ../test_disk/ramdisk.cpio
 RAMDISK_folder = ../common/initramfs/
+PLAYGROUND_ELF = ../playground/build/adam.elf
+PLAYGROUND_SOURCES := $(shell find ../playground/adam ../playground/bin -type f) \
+	../playground/Makefile ../playground/linker.ld ../playground/app_linker.ld
 
 all: $(TARGET)
 
@@ -36,9 +39,15 @@ $(BOOT_DISK): $(TARGET) $(KERNEL) $(RAMDISK)
 	mcopy -i $@@@1M $(KERNEL) ::/kernel.elf
 	mcopy -i $@@@1M $(RAMDISK) ::/ramdiskfs.cpio
 
-$(RAMDISK): $(RAMDISK_folder)
-	mkdir -p "$(dir $(abspath $@))"
-	cd "$(RAMDISK_folder)" && find . -print0 | cpio --null -o --format=newc > "$(abspath $@)"
+$(PLAYGROUND_ELF): $(PLAYGROUND_SOURCES)
+	$(MAKE) -C ../playground all
+
+$(RAMDISK): $(RAMDISK_folder) $(PLAYGROUND_ELF)
+	mkdir -p "$(RAMDISK_folder)/adam" "$(RAMDISK_folder)/binit"
+	cp ../playground/build/adam.elf "$(RAMDISK_folder)/adam/adam.elf"
+	cp -r ../playground/build/bin/. "$(RAMDISK_folder)/binit/"
+	cd "$(RAMDISK_folder)" && \
+		find . -print0 | cpio --null -o --format=newc > "$(abspath $@)"
 
 $(RAMDISK_folder):
 	mkdir -p "$(RAMDISK_folder)/binit" "$(RAMDISK_folder)/adam"
@@ -47,7 +56,7 @@ $(RAMDISK_folder):
 
 run: $(BOOT_DISK)
 	qemu-system-x86_64 \
-		-machine pc \
+		-machine q35 \
 		-m 1024M \
 		-cpu qemu64,+sse,+sse2 \
 		-bios /usr/share/ovmf/x64/OVMF.4m.fd \

@@ -1,3 +1,4 @@
+
 .global divide_handler
 .global invalid_opcode_handler
 .global general_protection_handler
@@ -55,24 +56,41 @@ invalid_opcode_handler:
     RESTORE_REGISTERS
     iretq
 
-/* #DF, #GP and #PF place an error code below the hardware iret frame. */
+/* #GP, #PF and #DF push an error code onto the stack. */
+
 general_protection_handler:
     SAVE_REGISTERS
+
+    mov 120(%rsp), %rdi
+
     call general_protection
+
     RESTORE_REGISTERS
     add $8, %rsp
     iretq
 
 page_fault_handler:
     SAVE_REGISTERS
+
+    /* First argument: error code */
+    mov 120(%rsp), %rdi
+
+    /* Second argument: CR2 */
+    mov %cr2, %rsi
+
     call page_fault
+
     RESTORE_REGISTERS
     add $8, %rsp
     iretq
 
 double_fault_handler:
     SAVE_REGISTERS
+
+    mov 120(%rsp), %rdi
+
     call double_fault
+
     RESTORE_REGISTERS
     add $8, %rsp
     iretq
@@ -81,6 +99,6 @@ double_fault_handler:
 
 spurious_int_handler:
     SAVE_REGISTERS
-    /*!!! add the spurius function !!!*/
+    /*!!! add the spurious function !!!*/
     RESTORE_REGISTERS
     iretq

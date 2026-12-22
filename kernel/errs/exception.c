@@ -35,24 +35,24 @@ Reserved 	31 (0x1F) 	- 	- 	No
 */
 
 #if !defined(X86_64) || X86_64 == 1
-void divide_error() {
-    kernel_panic("DIVIDE BY ZERO");
+void divide_error(uint64_t error_code) {
+    kernel_panic("DIVIDE BY ZERO", error_code);
 }
 
-void invalid_opcode() {
-    kernel_panic("INVALID OPCODE");
+void invalid_opcode(uint64_t error_code) {
+    kernel_panic("INVALID OPCODE", error_code);
 }
 
-void general_protection() {
-    kernel_panic("GENERAL PROTECTION");
+void general_protection(uint64_t error_code) {
+    kernel_panic("GENERAL PROTECTION", error_code);
 }
 
-void page_fault() {
-    kernel_panic("PAGE FAULT");
+void page_fault(uint64_t error_code) {
+    kernel_panic("PAGE FAULT", error_code);
 }
 
-void double_fault() {
-    kernel_panic("DOUBLE FAULT");
+void double_fault(uint64_t error_code) {
+    kernel_panic("DOUBLE FAULT", error_code);
 }
 
 // #else

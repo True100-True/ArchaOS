@@ -60,22 +60,19 @@ void init_gdt() {
     gdt[3].value = create_descriptor(
         0,
         0xFFFFF,
-        GDT_CODE_PL3
+        GDT_DATA_PL3
     );
 
     gdt[4].value = create_descriptor(
         0,
         0xFFFFF,
-        GDT_DATA_PL3
+        GDT_CODE_PL3
     );
 
     // TSS
     init_tss();
     
-    set_tss_descriptor(
-        0, 
-        0xFFFFF
-    );
+    set_tss_descriptor((uintptr_t)&tss, sizeof(tss) - 1);
 
     load_gdt(
         sizeof(gdt)-1,

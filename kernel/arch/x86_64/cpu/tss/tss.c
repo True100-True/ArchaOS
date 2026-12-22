@@ -3,11 +3,10 @@
 struct tss_t tss;
 
 void init_tss() {
-    tss.rsp0 = 0; // kernel space, NEED stack pointer here
-    //tss.rsp1 = 0; // We do not set 
-    //tss.rsp2 = 0; // bc these rings are useless tbh
+    uintptr_t rsp;
+    __asm__ volatile ("mov %%rsp, %0" : "=r"(rsp));
 
-    // For now, change later
+    tss.rsp0 = rsp & ~0xFULL;
     tss.ist1 = 0;
     tss.ist2 = 0;
     tss.ist3 = 0;
@@ -17,5 +16,10 @@ void init_tss() {
     tss.ist7 = 0;
 
     tss.iomap_base = sizeof(tss);
+}
+
+void set_tss_rsp0(uint64_t rsp0)
+{
+    tss.rsp0 = rsp0 & ~0xFULL;
 }
 

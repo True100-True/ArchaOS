@@ -47,8 +47,9 @@ tick_interrupt:
 
     mov rbx, rsp
     and rsp, -16
+    mov rdi, rbx
     call clock_interrupt
-    mov rsp, rbx
+    mov rsp, rax
 
     RESTORE_REGISTERS
     iretq

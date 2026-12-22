@@ -21,6 +21,9 @@ KernelHeader header = {
 
 #include "lib/time.h" // Experimental
 #include "fs/fs.h"
+#include "device/ps2.h"
+#include "user/syscall_set.h"
+#include "user/exec.h"
 
 /*
 typedef struct {
@@ -58,7 +61,7 @@ void kernel_main(BootInfo *boot) {
     //while (1)
     //    asm("hlt");
 
-    const char *kernel_version = "CORE 0.1.4"; 
+    const char *kernel_version = "CORE 0.1.5"; 
 
     serial_init();
 
@@ -135,6 +138,9 @@ void kernel_main(BootInfo *boot) {
     kmalloc_init();
 
     init_fs(boot);
+
+    if (ps2_global_input_init() != 0)
+        print("Could not register /dev/global_input\n");
     
 
     print("\n\n");
@@ -152,20 +158,20 @@ void kernel_main(BootInfo *boot) {
     print("\theight:  %lx \n", (uint64_t)framebuffer_pb->height);
     print("\tpitch:   %lx \n\n", (uint64_t)framebuffer_pb->pitch);
     start_clock();
+    
     print("Testing time: \n");
-    print("Ticks: %u \r", get_ticks()); // Check if time even works
     while (get_ticks() != 200) {
         print("Ticks: %u \r", get_ticks());
     }
 
     // Doesnt work btw
-    kernel_sleep_ms(1000); // Sleep for second...
+    //kernel_sleep_ms(1000); // Sleep for second...
 
     // Initialize from ramdisk binit (bin init) basic drivers
     // Now, we can printout and list files and dirs
 
     struct file* list = NULL;
-    enum FS_RETURN a = list_files("/", &list); // fs.h ( further questions: kernel/fs/fs.h)
+    enum FS_RETURN a = list_files("/", &list); // fs.h ( refer to: kernel/fs/fs.h)
     if (!(a & FS_SUCCESS)) {
         print("Failed to list in directory...\n");
     } else {
@@ -180,14 +186,55 @@ void kernel_main(BootInfo *boot) {
         }
     }
 
-    
+    list = NULL;
+    a = list_files("/adam", &list); // fs.h ( refer to: kernel/fs/fs.h)
+    if (!(a & FS_SUCCESS)) {
+        print("Failed to list in directory...\n");
+    } else {
+        print("Listing (/adam) : \n");
+        for (struct file* tfiles = list; tfiles != NULL; tfiles = tfiles->next) {
+            //print("\tItem: name=%s, id=%s, flags=%u \n", tfiles->name, tfiles->id, tfiles->flags);
+            if (tfiles->flags == FS_IS_DIRECTORY) {
+                print("\tFolder: %s \n", tfiles->name);
+            } else {
+                print("\tFile: %s \n", tfiles->name);
+            }
+        }
+    }
 
+    // Now that we have primitive drivers
+    // We are required to make them accessible for usermode
+    // By initializing simple syscall ABI
+    syscall_set(); // NOT posix but more or less like a special one :)
+    // Now the userspace program has access to those driver
+
+    cursor_x = 0;
+    cursor_y = 0;
+    fill_rect(1,1, framebuffer_pb->width,framebuffer_pb->height, STDIO_BACKGROUND);
+    
+    /*print("Starting Shell...\n");
+    if (!launch_user_elf("/binit/shell.elf"))
+        print("Could not load /binit/shell.elf\n");
+    */
+
+    // TODO: Pass init
+    print("Starting init...\n");
+    static struct exec_args boot_args;
+    if (launch_user_elf("/adam/adam.elf", &boot_args) == -1)
+        print("Could not load /adam/adam.elf\n");
+    
+    
+    /*
+    // Demo disabled due to development stuff
     // Demo !!! -- A show off until I can make all of it
     // Clear
+    print("Oops! Something went wrong!\n\tAn error occured and we don't know why!");
     print("Starting demo...\n");
     // buffer (framebuffer_t) source x,y destionation x,y color
     //fill_rect(1,1, framebuffer_pb->width,framebuffer_pb->height, 0x00102030);
     start_demo_show(boot->framebuffer_size);
+    
+    */
 
     while (1)
         asm("hlt");

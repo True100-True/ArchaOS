@@ -47,17 +47,21 @@ syscall_entry:
     # restore state
 
     swapgs
-
     mov     QWORD PTR gs:8, rsp
     mov     rsp, QWORD PTR gs:0
+    push    QWORD PTR gs:8
+    swapgs
 
     SAVE_REGISTERS
 
-    call syscall_dispatch
+    mov     rbx, rsp
+    and     rsp, -16
+    mov     rdi, rbx
+    call    syscall_dispatch
+    cli 
+    mov     QWORD PTR [rbx + 112], rax
+    mov     rsp, rbx
 
-    RESTORE_REGISTERS # Users' registers
-    
-    mov     rsp, QWORD PTR gs:8
-
-    swapgs
+    RESTORE_REGISTERS
+    pop     rsp
     sysretq

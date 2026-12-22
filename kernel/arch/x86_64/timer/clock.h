@@ -3,9 +3,10 @@
 
 #include <stdint.h>
 #include "../interrupts/apic.h"
+#include "../thread/thread.h"
 
 extern void tick_interrupt(void);
-volatile void clock_interrupt(void);
+context_t *clock_interrupt(context_t *interrupted_context);
 uint64_t get_ticks();
 uint64_t get_milliseconds(void);
 

@@ -3,7 +3,12 @@
 
 #include <stdint.h>
 #include "../config.h"
+#include <stdarg.h>
+
 //#include "../graphics/graphics.h"
+
+#define STDIO_BACKGROUND 0x00000000 //0x00102030
+#define STDIO_FOREGROUND 0xffffffff
 
 // ---- QEMU TEST ONLY -----
 // defined(QEMU_TEST) ||
@@ -27,6 +32,7 @@ extern uint64_t cursor_y;
 
 void print_init();
 void putchar(char c);
+void vaprint(const char *format, va_list args);
 void print(const char *format, ...);
 void print_hex_(unsigned int value); // OBSOLETE THIS FUNCTION IN NEAR FUTURE
 

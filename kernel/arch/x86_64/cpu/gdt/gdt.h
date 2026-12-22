@@ -9,8 +9,8 @@
 
 #define KERNEL_CS  0x08
 #define KERNEL_DS  0x10
-#define USER_CS    0x18
-#define USER_DS    0x20
+#define USER_DS    0x18
+#define USER_CS    0x20
 
 #define TSS_GDT_INDEX 5
 #define TSS_SELECTOR  ((uint16_t)(TSS_GDT_INDEX << 3))
@@ -53,7 +53,7 @@
                      SEG_PRIV(0)     | SEG_DATA_RDWR
  
 #define GDT_CODE_PL3 SEG_DESCTYPE(1) | SEG_PRES(1) | SEG_SAVL(0) | \
-                     SEG_LONG(0)     | SEG_SIZE(1) | SEG_GRAN(1) | \
+                     SEG_LONG(1)     | SEG_SIZE(0) | SEG_GRAN(1) | \
                      SEG_PRIV(3)     | SEG_CODE_EXRD
  
 #define GDT_DATA_PL3 SEG_DESCTYPE(1) | SEG_PRES(1) | SEG_SAVL(0) | \

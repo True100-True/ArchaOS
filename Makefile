@@ -8,6 +8,8 @@ bootloader: kernel
 	$(MAKE) -C bootloader
 drivers:
 	$(MAKE) -C drivers
+userland:
+	$(MAKE) -C playground
 
 run: bootloader
 	$(MAKE) -C bootloader run

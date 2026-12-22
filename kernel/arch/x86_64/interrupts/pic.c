@@ -26,13 +26,13 @@ void pic_init(int pic0base, int pic1base)
 	outb(pic0base, pic_data[0]);
 	outb(1 << 2, pic_data[0]);
 	outb(PIC_ICW4_MASTER, pic_data[0]);
-	outb(~(1 << 2), pic_data[0]);
+	outb(0xFF, pic_data[0]);
 
 	outb(PIC_ICW1, pic_control[1]);
 	outb(pic1base, pic_data[1]);
 	outb(2, pic_data[1]);
 	outb(PIC_ICW4_SLAVE, pic_data[1]);
-	outb(~0, pic_data[1]);
+	outb(0xFF, pic_data[1]);
 }
 
 void pic_enable(uint8_t irq)
@@ -78,15 +78,7 @@ void pic_acknowledge(uint8_t irq)
 
 // My (True100-True) code additions
 
-void pic_disable_total() {
-    outb(PIC_COMMAND_MASTER, 0x11);
-    outb(PIC_COMMAND_SLAVE,  0x11);
-    outb(PIC_DATA_MASTER,    0x20);
-    outb(PIC_DATA_SLAVE,     0x28);
-    outb(PIC_DATA_MASTER,    0x2);
-    outb(PIC_DATA_SLAVE,     0x4);
-    outb(PIC_DATA_MASTER, 	 0x01);
-    outb(PIC_DATA_SLAVE, 	 0x01);
-    outb(PIC_DATA_MASTER,    0xFF);
-    outb(PIC_DATA_SLAVE,     0xFF);
+void pic_disable_total(void) {
+    outb(0xFF, PIC_DATA_MASTER);
+    outb(0xFF, PIC_DATA_SLAVE);
 }

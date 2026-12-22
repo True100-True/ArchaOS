@@ -9,6 +9,6 @@
 
 
 void panic_ready(uint64_t sh, uint64_t sw);
-void kernel_panic(const char* msg);
+void kernel_panic(const char* msg, int err_code);
 
 #endif

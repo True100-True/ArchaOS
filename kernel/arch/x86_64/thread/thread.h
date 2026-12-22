@@ -2,10 +2,6 @@
 #define THREAD_H
 
 #include <stdint.h>
-#include "../../../lib/string.h"
-#include "../../../lib/kmalloc.h"
-#include "../mm/vmm.h"
-#include "../cpu/gdt/gdt.h"
 
 // Credit: https://baponkar.github.io/Osdev-Notes/05_Scheduling/02_Scheduler.html
 
@@ -40,10 +36,10 @@ typedef enum {
 
 typedef struct thread_t {
     status_t thread_status;
-    uint8_t *kernel_stack;
-    context_t *cpu_state;
+    uint8_t *kernel_stack; // Treated as a general stack
+    context_t *cpu_state; // Saved register frame on the thread's kernel stack
     
-    struct thread_t* next;
+    struct thread_t* next; // Form chain
 } thread_t;
 
 // ASM functions
@@ -51,7 +47,9 @@ typedef struct thread_t {
 extern context_t *grab_context();
 extern void restore_context(context_t *ctx);
 
-thread_t thread_create(uint64_t entry_point);
+thread_t thread_create_kernel(uint64_t entry);
+thread_t thread_create_user(uint64_t entry, uint64_t user_stack);
+
 void thread_kill(thread_t *thread);
 void thread_switch(thread_t *current_thread, thread_t *switch_to);
 

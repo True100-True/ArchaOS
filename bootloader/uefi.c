@@ -1362,6 +1362,7 @@ kernel_load_end:
     EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info;
     UINT32 choosenMode = 0;
     int foundMode = 0;
+    int printGOP = 0;
     Status = gBS->LocateProtocol(
         &gEfiEdidDiscoveredProtocolGuid, 
         NULL, 
@@ -1401,12 +1402,12 @@ kernel_load_end:
     float PixelClockHz = PixelClock * 10000;
     RefreshHz = PixelClockHz / (HTotal * VTotal);
 
-    int printGOP = 1; // Later it would be cool to read a config and print based of it
 gop_pick:
     // Terrible, ugly -> Will do the job for now (later I will audit and rewrite this) 
     if (preferClassic == 1) {
         pickhighestFlag = 0;
     }
+
     uefi_println(SystemTable, L"Modes available: ");
     for (UINTN i = 0; i < gop->Mode->MaxMode; i++)
     {
@@ -1445,7 +1446,7 @@ gop_pick:
 
 
         // Exact requested resolution
-        if (!skip_monitor &&
+        if (!skip_monitor && !preferClassic &&
             Info->HorizontalResolution == HActive &&
             Info->VerticalResolution == VActive)
         {
@@ -1472,8 +1473,6 @@ gop_pick:
     }
     uefi_println(SystemTable, L"Mode was choosen..");
     if (skip_monitor) {
-        /* Without EDID, retain the firmware's known-good active mode. */
-        choosenMode = gop->Mode->Mode;
         goto gop_end;
     }
     // Only on real hardware this is possible (my qemu doesnt allow me to do so) (read or access EDID)
@@ -1515,7 +1514,6 @@ gop_end:
     uefi_println(SystemTable, L"[+] Entering GOP mode..");
     Status = (gop->Mode->Mode == choosenMode)
         ? EFI_SUCCESS : gop->SetMode(gop, choosenMode);
-    Status = EFI_SUCCESS;
     if (EFI_ERROR(Status)) {
         uefi_println(SystemTable, L"[!] Failed to set GOP mode.");
         goto panic; // Later try to initialize other functions and let kernel do its own thing
@@ -1527,7 +1525,7 @@ gop_end:
     UINTN height  = gop->Mode->Info->VerticalResolution;
     UINTN pitch   = gop->Mode->Info->PixelsPerScanLine;
 
-    
+    /*
     // TODO: Put back original background
     for (UINTN y = 0; y < height; y++) {
         for (UINTN x = 0; x < width; x++) {
@@ -1547,15 +1545,18 @@ gop_end:
         logo_bmp,
         4
     );
+    */
+
+
     
     
-    /*
+    
     for (UINTN y = 0; y < height; y++) {
         for (UINTN x = 0; x < width; x++) {
             fb[y * pitch + x] = 0x000000; // dark background
         }
     }
-    */
+    
     
 
     /* Keep executing code, the active firmware stack, and the framebuffer

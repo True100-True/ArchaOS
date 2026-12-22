@@ -1,3 +1,1 @@
-TEST file.
-
-Other files are begin generated...
+SHELL=/binit/shell.elf

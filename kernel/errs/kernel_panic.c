@@ -6,9 +6,21 @@ void panic_screen() {
 }
 
 // The panic function that uses the screen
-void kernel_panic(const char* msg) {
+void kernel_panic(const char* msg, int error_code) {
     serial_print("Paniced: \n\t");
     serial_print(msg);
+
+    uint64_t cr2;
+    asm volatile("mov %%cr2, %0" : "=r"(cr2));
+    serial_print("\nCR2: ");
+    serial_print_dec(cr2);
+    serial_print(" | 0x");
+    serial_print_hex(cr2);
+    serial_print("\nErr code: ");
+    serial_print_dec(error_code);
+    serial_print(" | 0x");
+    serial_print_hex(error_code);
+    
     panic_screen();
     asm volatile("cli");
     while (1) {

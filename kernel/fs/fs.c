@@ -287,11 +287,23 @@ enum FS_RETURN list_files(const char *path, struct file** list) {
     if (list == NULL)
         return FS_INV_ARG;
     enum FS_RETURN a = parse_path(path, &target_folder);
-    if (!(a & FS_SUCCESS))
+    if (a != FS_SUCCESS)
         return a;
-    // Return list of files in dir
+    if (!(target_folder->flags & FS_IS_DIRECTORY))
+        return FS_NOT_A_DIR;
     *list = target_folder->children;
     return FS_SUCCESS; // Finish
+}
+
+enum FS_RETURN get_file(const char *path, struct file **result) {
+    if (result == NULL)
+        return FS_INV_ARG;
+    enum FS_RETURN status = parse_path(path, result);
+    if (status != FS_SUCCESS)
+        return status;
+    if ((*result)->flags & FS_IS_DIRECTORY)
+        return FS_IS_A_DIR;
+    return FS_SUCCESS;
 }
 
 // Useful (DO NOT EXPOSE TO PLAYGROUND)
@@ -372,7 +384,7 @@ void init_fs(BootInfo *boot) {
     else {
         print("ERR (%d)", ret_code);
         // Panic, because we have no way of getting drivers, config tables, etc.
-        kernel_panic("Failed to retrive initial ramdisk.");
+        kernel_panic("Failed to retrive initial ramdisk.", 0);
     }
     // Done, everything should we accessible thru FS.h lib
 }

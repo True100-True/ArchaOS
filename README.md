@@ -13,7 +13,7 @@ ArchaOS is in early development, targetting to have UNIX-like experience with in
 Its ment to be available for anybody free of charge.
 In this stage its useless, doesn't have proper userspace or any IO at all.
 
-Version: 0.1.4 -- WIP
+Version: 0.1.5 -- WIP
 Bootloader: 0.0.4
 
 ##### Notes
@@ -69,7 +69,7 @@ However as playground is a mental model the physical side is different. All of p
 mostly executed by kernel. What does this mean? It means that all of playground (The main space) are executables executed by kernel.
 This reduces the size of kernel. Aswell as it can be maintained directly booted from kernel (On ArchaOS developing ArchaOS).
 
-More information about architecture is at the end of this document. 
+More information about architecture is at the end of this document.
 
 ### Run Guide
 
@@ -283,7 +283,6 @@ And you are finished! Enjoy totaly useless OS!
 
 **Intel manuals** at https://intel.com
     For documenting the x86_64 architecture
-
 
 ### Software Requirements
 

@@ -43,8 +43,14 @@ static inline uint64_t *page_table_ptr(uint64_t phys) {
     return get_virt_addr(phys);
 }
 
-void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
+static void map_page_with_permissions(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys, bool user_page) {
     uint64_t *pml4 = page_table_ptr(pml4_phys);
+    uint64_t table_flags = PTE_PRESENT | PTE_RW;
+    uint64_t leaf_flags = PTE_PRESENT | PTE_RW;
+    if (user_page) {
+        table_flags |= PTE_USER;
+        leaf_flags |= PTE_USER;
+    }
 
     uint64_t pml4_i = pml4_index(virt_addr);
     uint64_t pdpt_i = pdpt_index(virt_addr);
@@ -55,15 +61,16 @@ void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
     if (!(pml4[pml4_i] & PTE_PRESENT)) {
         uint64_t pdpt_phys = palloc();
         if (!pdpt_phys)
-            kernel_panic("Out of memory creating PDPT");
+            kernel_panic("Out of memory creating PDPT", 0);
         uint64_t *pdpt = page_table_ptr(pdpt_phys);
 
         memset(pdpt, 0, 0x1000);
 
         pml4[pml4_i] =
             (pdpt_phys & PTE_ADDR_MASK) |
-            PTE_PRESENT |
-            PTE_RW;
+            table_flags;
+    } else if (user_page) {
+        pml4[pml4_i] |= PTE_USER;
     }
 
     uint64_t pdpt_phys = pml4[pml4_i] & PTE_ADDR_MASK;
@@ -72,15 +79,16 @@ void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
     if (!(pdpt[pdpt_i] & PTE_PRESENT)) {
         uint64_t pd_phys = palloc();
         if (!pd_phys)
-            kernel_panic("Out of memory creating PD");
+            kernel_panic("Out of memory creating PD", 0);
         uint64_t *pd = page_table_ptr(pd_phys);
 
         memset(pd, 0, 0x1000);
 
         pdpt[pdpt_i] =
             (pd_phys & PTE_ADDR_MASK) |
-            PTE_PRESENT |
-            PTE_RW;
+            table_flags;
+    } else if (user_page) {
+        pdpt[pdpt_i] |= PTE_USER;
     }
 
     uint64_t pd_phys = pdpt[pdpt_i] & PTE_ADDR_MASK;
@@ -90,15 +98,16 @@ void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
     if (!(pd[pd_i] & PTE_PRESENT)) {
         uint64_t pt_phys = palloc();
         if (!pt_phys)
-            kernel_panic("Out of memory creating PT");
+            kernel_panic("Out of memory creating PT", 0);
         uint64_t *pt = page_table_ptr(pt_phys);
 
         memset(pt, 0, 0x1000);
 
         pd[pd_i] =
             (pt_phys & PTE_ADDR_MASK) |
-            PTE_PRESENT |
-            PTE_RW;
+            table_flags;
+    } else if (user_page) {
+        pd[pd_i] |= PTE_USER;
     }
 
     uint64_t pt_phys = pd[pd_i] & PTE_ADDR_MASK;
@@ -107,10 +116,99 @@ void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
 
     pt[pt_i] =
         (phys_addr & PTE_ADDR_MASK) |
-        PTE_PRESENT |
-        PTE_RW;
+        leaf_flags;
 
     invlpg(virt_addr);
+}
+
+void map_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
+    map_page_with_permissions(phys_addr, virt_addr, pml4_phys, false);
+}
+
+int map_user_page(uint64_t phys_addr, uint64_t virt_addr, uint64_t pml4_phys) {
+    uint64_t* pml4 = get_virt_addr(pml4_phys);
+    
+    uint64_t pml4_i = pml4_index(virt_addr);
+    uint64_t pdpt_i = pdpt_index(virt_addr);
+    uint64_t pd_i   = pd_index(virt_addr);
+    uint64_t pt_i   = pt_index(virt_addr);
+
+    if (pml4[pml4_i] & PTE_PRESENT) {
+        uint64_t *pdpt = page_table_ptr(
+            pml4[pml4_i] & PTE_ADDR_MASK
+        );
+
+        if (pdpt[pdpt_i] & PTE_PRESENT) {
+            uint64_t *pd = page_table_ptr(
+                pdpt[pdpt_i] & PTE_ADDR_MASK
+            );
+
+            if (pd[pd_i] & PTE_PRESENT) {
+                uint64_t *pt = page_table_ptr(
+                    pd[pd_i] & PTE_ADDR_MASK
+                );
+
+                if (pt[pt_i] & PTE_PRESENT)
+                    return 1;
+            }
+        }
+    }
+
+    map_page_with_permissions(
+        phys_addr,
+        virt_addr,
+        pml4_phys,
+        true
+    );
+
+    return 0;
+}
+
+int unmap_user_page(uint64_t virt_addr, uint64_t pml4_phys) {
+    uint64_t phys_addr = unmap_page(virt_addr, pml4_phys);
+    if (phys_addr == 0)
+        return 1;
+    pfree(phys_addr);
+    return 0;
+}
+
+int user_range_mapped(uint64_t virt_addr, uint64_t size) {
+    const uint64_t user_limit = 0x0000800000000000ULL;
+    if (size == 0)
+        return 1;
+    if (virt_addr >= user_limit || size - 1 > UINT64_MAX - virt_addr ||
+        virt_addr + size - 1 >= user_limit)
+        return 0;
+
+    uint64_t first_page = virt_addr & PAGE_MASK;
+    uint64_t last_page = (virt_addr + size - 1) & PAGE_MASK;
+    uint64_t pml4_phys_addr = read_cr3() & PTE_ADDR_MASK;
+    uint64_t *pml4 = page_table_ptr(pml4_phys_addr);
+
+    for (uint64_t page = first_page;; page += PAGE_SIZE) {
+        uint64_t pml4_entry = pml4[pml4_index(page)];
+        if ((pml4_entry & (PTE_PRESENT | PTE_USER)) != (PTE_PRESENT | PTE_USER))
+            return 0;
+        uint64_t *pdpt = page_table_ptr(pml4_entry & PTE_ADDR_MASK);
+
+        uint64_t pdpt_entry = pdpt[pdpt_index(page)];
+        if ((pdpt_entry & (PTE_PRESENT | PTE_USER)) != (PTE_PRESENT | PTE_USER))
+            return 0;
+        uint64_t *pd = page_table_ptr(pdpt_entry & PTE_ADDR_MASK);
+
+        uint64_t pd_entry = pd[pd_index(page)];
+        if ((pd_entry & (PTE_PRESENT | PTE_USER)) != (PTE_PRESENT | PTE_USER))
+            return 0;
+        uint64_t *pt = page_table_ptr(pd_entry & PTE_ADDR_MASK);
+
+        uint64_t pt_entry = pt[pt_index(page)];
+        if ((pt_entry & (PTE_PRESENT | PTE_USER)) != (PTE_PRESENT | PTE_USER))
+            return 0;
+
+        if (page == last_page)
+            break;
+    }
+    return 1;
 }
 uint64_t unmap_page(uint64_t virt_addr, uint64_t pml4_phys) {
     uint64_t *pml4_table = page_table_ptr(pml4_phys);
@@ -213,13 +311,11 @@ void vfrees(uint64_t virt_addr, uint64_t count) {
 
 static uint64_t next_virt = KHEAP_BASE;
 
-uint64_t valloc(bool zero)
-{
+uint64_t valloc(bool zero) {
     return vallocs(zero, 1);
 }
 
-uint64_t vallocs(bool zero, uint64_t count)
-{
+uint64_t vallocs(bool zero, uint64_t count) {
     if (count == 0)
         return 0;
 
@@ -251,13 +347,11 @@ uint64_t vallocs(bool zero, uint64_t count)
     return start;
 }
 
-void vfree(uint64_t virt_addr)
-{
+void vfree(uint64_t virt_addr) {
     vfrees(virt_addr, 1);
 }
 
-void vfrees(uint64_t virt_addr, uint64_t count)
-{
+void vfrees(uint64_t virt_addr, uint64_t count) {
     if (count == 0)
         return;
 
@@ -291,6 +385,94 @@ void map_range(uint64_t phys, uint64_t virt, uint64_t size, uint64_t pml4_phys) 
         map_page(phys_page + off, virt_page + off, pml4_phys);
 }
 
+/*
+int vprotect(uint64_t virt_addr, uint64_t set, uint64_t clear) {
+    uint64_t *pml4 = (uint64_t*)(read_cr3() & PTE_ADDR_MASK);
+    //uint64_t *pml4 = page_table_ptr(pml4_phys);
+
+    uint64_t *pdpt;
+    uint64_t *pd;
+    uint64_t *pt;
+
+    uint64_t e = pml4[pml4_index(virt_addr)];
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+    pdpt = page_table_ptr(e & PTE_ADDR_MASK);
+
+    e = pdpt[pdpt_index(virt_addr)];
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+    pd = page_table_ptr(e & PTE_ADDR_MASK);
+
+    e = pd[pd_index(virt_addr)];
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+    pt = page_table_ptr(e & PTE_ADDR_MASK);
+
+    uint64_t *entry = &pt[pt_index(virt_addr)];
+    e = *entry;
+    if (!(e & PTE_PRESENT))
+        return 1;
+    *entry = (e & ~clear) | set;
+
+    invlpg(virt_addr);
+    return 0;
+}*/
+
+int vprotect(uint64_t virt_addr, uint64_t set, uint64_t clear) {
+    uint64_t pml4_phys = read_cr3() & PTE_ADDR_MASK;
+
+    uint64_t *pml4 = page_table_ptr(pml4_phys);
+
+    uint64_t *pdpt;
+    uint64_t *pd;
+    uint64_t *pt;
+
+    uint64_t e = pml4[pml4_index(virt_addr)];
+
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+
+    if (set & PTE_USER)
+        pml4[pml4_index(virt_addr)] |= PTE_USER;
+
+    pdpt = page_table_ptr(e & PTE_ADDR_MASK);
+
+    e = pdpt[pdpt_index(virt_addr)];
+
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+
+    if (set & PTE_USER)
+        pdpt[pdpt_index(virt_addr)] |= PTE_USER;
+
+    pd = page_table_ptr(e & PTE_ADDR_MASK);
+
+    e = pd[pd_index(virt_addr)];
+
+    if (!(e & PTE_PRESENT) || (e & PTE_PS))
+        return 1;
+
+    if (set & PTE_USER)
+        pd[pd_index(virt_addr)] |= PTE_USER;
+
+    pt = page_table_ptr(e & PTE_ADDR_MASK);
+
+    uint64_t *entry = &pt[pt_index(virt_addr)];
+
+    e = *entry;
+
+    if (!(e & PTE_PRESENT))
+        return 1;
+
+    *entry = (e & ~clear) | set;
+
+    invlpg(virt_addr);
+
+    return 0;
+}
+
+// TODO: 
 // Required to identify APIC 
 // and map it as PTE_PWD | PTE_PCD (skip L3 cache)
 typedef enum {
@@ -320,6 +502,7 @@ typedef struct {
    uint64_t    Attribute;
 } EFI_MEMORY_DESCRIPTOR;
 
+address_space_t kernel_addr_space = {0};
 void init_vmm(BootInfo *boot) {
     print("[+] Starting init..\n");
     uint64_t *uefi_cr3 = (uint64_t*)read_cr3();
@@ -336,7 +519,7 @@ void init_vmm(BootInfo *boot) {
     uint64_t pt_phys   = palloc();
 
     if (!pml4_phys || !pdpt_phys || !pd_phys || !pt_phys)
-        kernel_panic("Out of memory creating VMM");
+        kernel_panic("Out of memory creating VMM", 0);
 
     uint64_t *pml4 = (uint64_t *)pml4_phys;
     uint64_t *pdpt = (uint64_t *)pdpt_phys;
@@ -456,9 +639,11 @@ void init_vmm(BootInfo *boot) {
                     case EfiRuntimeServicesData:
                     case EfiACPIReclaimMemory:
                         map_range(desc->PhysicalStart, desc->PhysicalStart, desc->NumberOfPages * PAGE_SIZE, pml4_phys);
+                        vprotect(desc->PhysicalStart, PTE_RW | PTE_PCD | PTE_PWT, 0 );
                         break;
                     case EfiACPIMemoryNVS:
                         map_range(desc->PhysicalStart, desc->PhysicalStart, desc->NumberOfPages * PAGE_SIZE, pml4_phys);
+                        vprotect(desc->PhysicalStart, PTE_RW | PTE_PCD | PTE_PWT, 0);
                         break;
                 }
             }
@@ -468,8 +653,10 @@ void init_vmm(BootInfo *boot) {
         uint64_t apic_page = (apic_record >> 12) & 0xFFFFFULL;
         uint64_t apic_base = apic_page << 12;
         map_range(apic_base, apic_base, 0x4000, pml4_phys);
-
-        print("OK\n");
+        vprotect(apic_base,
+                  PTE_RW | PTE_PCD | PTE_PWT,
+                  0);
+        print("DONE\n");
     }
 
     print("\t[~] Other..");
@@ -506,5 +693,108 @@ void init_vmm(BootInfo *boot) {
     write_cr3(pml4_phys);
     print("OK\n");
 
+    kernel_addr_space.pml4_phys = pml4_phys;
+    kernel_addr_space.pml4_virt = get_virt_addr(pml4_phys);
+
     // After this you can't access physical memory 1:1 as old cr3 will be not in effect
+}
+
+#include "../../../lib/kmalloc.h"
+
+/*
+address_space_t* vcreate_addr_space(void);
+void vdestroy_addr_space(address_space_t* space);
+void vswitch_addr_space(address_space_t* space);
+*/
+
+// per-process stuff
+/*
+address_space_t* vcreate_addr_space(void) {
+    if (!virtual_mem_initialized)
+        return NULL;
+
+    address_space_t* space = kmalloc(sizeof(address_space_t));
+    if (!space)
+        return NULL;
+
+    uint64_t new_pml4_phys = palloc();
+    if (!new_pml4_phys) {
+        kfree(space);
+        return NULL;
+    }
+
+    uint64_t* new_pml4 = get_virt_addr(new_pml4_phys);
+
+    memset(new_pml4, 0, PAGE_SIZE);
+
+    uint64_t* kernel_pml4 = kernel_addr_space.pml4_virt;
+
+    // Share kernel mappings
+    new_pml4[0] = kernel_pml4[0];
+    for (int i = 256; i < 512; i++) {
+        new_pml4[i] = kernel_pml4[i];
+    }
+
+    space->pml4_phys = new_pml4_phys;
+    space->pml4_virt = new_pml4;
+
+    return space;
+}*/
+
+address_space_t* vcreate_addr_space(void) {
+    if (!virtual_mem_initialized)
+        return NULL;
+
+    address_space_t* space = kmalloc(sizeof(address_space_t));
+    if (!space)
+        return NULL;
+
+    uint64_t new_pml4_phys = palloc();
+    if (!new_pml4_phys) {
+        kfree(space);
+        return NULL;
+    }
+
+    uint64_t* new_pml4 = get_virt_addr(new_pml4_phys);
+    uint64_t* kernel_pml4 = kernel_addr_space.pml4_virt;
+
+    memset(new_pml4, 0, PAGE_SIZE);
+
+    for (int i = 0; i < 512; i++) {
+        new_pml4[i] = kernel_pml4[i];
+    }
+
+    space->pml4_phys = new_pml4_phys;
+    space->pml4_virt = new_pml4;
+
+    return space;
+}
+
+void vdestroy_addr_space(address_space_t* addr) {
+    if (!virtual_mem_initialized)
+        return;
+    // proper delete
+    pfree(addr->pml4_phys);
+    kfree(addr);
+}
+
+void vswitch_addr_space(address_space_t* addr) {
+    if (!virtual_mem_initialized || !addr)
+        return;
+    if (!addr->pml4_phys)
+        return;
+    
+    /*
+    print("kern CR3: %lx\n", kernel_addr_space.pml4_phys);
+    print("kern PML4[0]: %lx\n", kernel_addr_space.pml4_virt[0]);
+    print("kern PML4[1]: %lx\n", kernel_addr_space.pml4_virt[1]);
+
+    print("proc CR3: %lx\n", addr->pml4_phys);
+    print("proc PML4[0]: %lx\n", addr->pml4_virt[0]);
+    print("proc PML4[1]: %lx\n", addr->pml4_virt[1]);
+
+    print("Kernel RIP index: %n\n", pml4_index(0x1058B0));
+    print("Passthru index:   %n\n", pml4_index(PASSTHRU_BASE));*/
+
+    write_cr3(addr->pml4_phys);
 }

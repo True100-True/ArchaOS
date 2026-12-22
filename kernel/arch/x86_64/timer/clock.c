@@ -1,10 +1,12 @@
 #include "clock.h"
+#include "../../../scheduler/sheduler.h"
 
 uint64_t total_ticks = 0;
 
-void clock_interrupt(void) {
+context_t *clock_interrupt(context_t *interrupted_context) {
     ++total_ticks;
     apic_eoi();
+    return scheduler_tick(interrupted_context);
 }
 
 uint64_t get_ticks() {
