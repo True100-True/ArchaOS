@@ -81,14 +81,15 @@ uint64_t list_files_handler(syscall_arg args) {
     return count;
 }
 
+/* ABI: path, data, size, flags (FS_IS_DIRECTORY for a folder). */
 uint64_t create_file_handler(syscall_arg args) {
-    enum FS_RETURN a = create_file(
-        (const char*)args.arg1,
-        (void*)args.arg1,
-        (size_t)args.arg2, 
-        0  // we are NOT ready  for flags YET
-    );
-    return (uint64_t)a;
+    char path[LIST_PATH_MAX];
+    if (!copy_user_path(path, sizeof(path), args.arg1) ||
+        (args.arg4 & ~(uint64_t)FS_IS_DIRECTORY) != 0 ||
+        (args.arg3 != 0 && !user_range_mapped(args.arg2, args.arg3)))
+        return (uint64_t)FS_INV_ARG;
+    return (uint64_t)create_file(path, (const void*)(uintptr_t)args.arg2,
+                                 (size_t)args.arg3, (enum FS_FLAGS)args.arg4);
 }
 
 uint64_t delete_file_handler(syscall_arg args) {

@@ -18,6 +18,8 @@
 #define ADAM_SYS_WRITE 11
 #define ADAM_SYS_FD_WRITE ADAM_SYS_WRITE
 #define ADAM_SYS_LIST_FILE 3
+#define ADAM_SYS_CREATE_FILE 4
+#define ADAM_FS_DIRECTORY 1u
 #define ADAM_SYS_LSEEK 12
 
 #define ADAM_O_RDONLY 0u
@@ -102,6 +104,17 @@ static inline int64_t write_file(const char* path, char* buf, uint64_t size) {
         .arg3 = (uint64_t)size
     };
     return adam_syscall6(ADAM_SYS_WRITE_FILE, sys);
+}
+
+static inline int64_t create_file(const char* path, const void* data,
+                                  uint64_t size, uint64_t flags) {
+    syscall_arg sys = {
+        .arg1 = (uint64_t)(uintptr_t)path,
+        .arg2 = (uint64_t)(uintptr_t)data,
+        .arg3 = size,
+        .arg4 = flags
+    };
+    return adam_syscall6(ADAM_SYS_CREATE_FILE, sys);
 }
 
 static inline int64_t list_files(const char* path, dirent *entries,
