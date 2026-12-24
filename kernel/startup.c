@@ -10,6 +10,7 @@ KernelHeader header = {
     kernel_main
 };
 */
+#include "../common/version.h"
 #include "../common/fromboot.h"
 #include "graphics/graphics.h"
 #include "config.h"
@@ -61,7 +62,7 @@ void kernel_main(BootInfo *boot) {
     //while (1)
     //    asm("hlt");
 
-    const char *kernel_version = "CORE 0.1.5"; 
+    const char *kernel_version = ARCHAOS_KERNEL_VERSION; 
 
     serial_init();
 

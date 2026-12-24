@@ -13,7 +13,7 @@ FS SYS
 1, write, (path, buffer pointer, size of buffer)
 2, read, (path, buffer pointer, size of buffer)
 3, list, (path, dirent buffer, record capacity) -> record count
-4, create (file/folder, path)
+4, create (path, data, size, flags)
 5, delete (file/folder, path)
 6, console write, (stream, buffer pointer, size)
 8, open, (path, flags)
