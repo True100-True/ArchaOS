@@ -23,6 +23,8 @@ KernelHeader header = {
 #include "lib/time.h" // Experimental
 #include "fs/fs.h"
 #include "device/ps2.h"
+#include "device/tty.h"
+#include "IPC/stream.h"
 #include "user/syscall_set.h"
 #include "user/exec.h"
 
@@ -139,6 +141,9 @@ void kernel_main(BootInfo *boot) {
     kmalloc_init();
 
     init_fs(boot);
+
+    if (tty_init() != 0 || stream_init_std("/dev/tty0") != 0)
+        print("Could not set up /dev/tty0\n");
 
     if (ps2_global_input_init() != 0)
         print("Could not register /dev/global_input\n");
