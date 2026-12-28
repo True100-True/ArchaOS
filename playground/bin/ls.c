@@ -19,5 +19,6 @@ int main(int argc, char *argv[]) {
         print("%s%s ", entries[i].name,
               (entries[i].flags & FS_DIRENT_DIRECTORY) ? "/" : "");
     }
+    print("\n");
     return 0;
 }

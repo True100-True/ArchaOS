@@ -3,7 +3,6 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define HEAP_SIZE (64 * 1024)
 #define ALIGNMENT 16
 
 typedef struct block {

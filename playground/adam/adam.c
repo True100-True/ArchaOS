@@ -4,7 +4,10 @@
 #include "../../common/version.h"
 
 #include <stdint.h>
+
+#ifndef NULL
 #define NULL (void*)0
+#endif
 
 enum FS_RETURN {
     FS_SUCCESS       = (1u << 0),
@@ -62,17 +65,19 @@ static void sys_add(const char *path, const char *text, uint64_t flags) {
 static void init_sys(void) {
     sys_add("/sys", 0, ADAM_FS_DIRECTORY);
     sys_add("/sys/kernel", 0, ADAM_FS_DIRECTORY);
+    
     sys_add("/sys/kernel/name", "ArchaOS\n", 0);
     sys_add("/sys/kernel/version", ARCHAOS_KERNEL_VERSION "\n", 0);
+    sys_add("/sys/kernel/playground", ARCHAOS_PLAYGOUND_VERSION "\n", 0);
     sys_add("/sys/kernel/arch", "x86_64\n", 0);
+
+    sys_add("/sys/proc/", 0, ADAM_FS_DIRECTORY);
 }
 
 // We gonna land here !!! (MAIN ENTRY POINT)
 void let_there_be_light() {
-    const char* kernel_version = "PLAYGROUND 0.0.1\n";
-
     print("ArchaOS ");
-    print(kernel_version);
+    print(ARCHAOS_PLAYGOUND_VERSION);
     heap_init();
     init_sys();
 

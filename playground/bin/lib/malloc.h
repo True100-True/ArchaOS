@@ -2,6 +2,7 @@
 #define MALLOC_H
 
 #include <stdint.h>
+#define HEAP_SIZE (64 * 1024)
 
 void heap_init(void);
 void *malloc(uint64_t size);

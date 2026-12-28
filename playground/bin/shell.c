@@ -71,26 +71,59 @@ static void execute_command(char *command)
 {
     const char *argv[SHELL_MAX_ARGS + 1];
     int argc = 0;
+    char *read = command;
+    char *write = command;
 
-    /* Split in place: each separator after a word becomes '\0'. */
-    while (*command != '\0') {
-        while (*command == ' ' || *command == '\t')
-            ++command;
-        if (*command == '\0')
+    while (*read != '\0') {
+        while (*read == ' ' || *read == '\t')
+            ++read;
+
+        if (*read == '\0')
             break;
 
         if (argc == SHELL_MAX_ARGS) {
             print("Too many arguments.\n");
             return;
         }
-        argv[argc++] = command;
 
-        while (*command != '\0' && *command != ' ' && *command != '\t')
-            ++command;
-        if (*command != '\0')
-            *command++ = '\0';
+        argv[argc++] = write;
+
+        char quote = '\0';
+
+        while (*read != '\0') {
+            char c = *read++;
+
+            if (quote != '\0') {
+                if (c == quote) {
+                    quote = '\0';          /* closing quote */
+                } else if (c == '\\' && quote == '"' && *read != '\0') {
+                    *write++ = *read++;     /* escape inside double quotes */
+                } else {
+                    *write++ = c;
+                }
+            } else {
+                if (c == '\'' || c == '"') {
+                    quote = c;             /* opening quote */
+                } else if (c == '\\' && *read != '\0') {
+                    *write++ = *read++;     /* escaped character */
+                } else if (c == ' ' || c == '\t') {
+                    break;                  /* end of argument */
+                } else {
+                    *write++ = c;
+                }
+            }
+        }
+
+        if (quote != '\0') {
+            print("Unclosed quote.\n");
+            return;
+        }
+
+        *write++ = '\0';
     }
+
     argv[argc] = NULL;
+
 
     if (argc == 0)
         return;
@@ -115,9 +148,10 @@ static void execute_command(char *command)
     }
 
     int pid = _execve(path, argc, argv, NULL);
-    if (pid < 0)
-        print("Could not execute %s\n", path);
     print("[&] = %d \n", pid);
+    if (pid < 0) {
+        print("Could not execute %s\n", path);
+    }
     _waitpid(pid);
 }
 

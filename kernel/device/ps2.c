@@ -1,7 +1,7 @@
 #include "ps2.h"
 
 #include "device.h"
-#include "../arch/x86_64/io.h"
+#include "../kcode/arch.h"
 
 #define PS2_STATUS_PORT 0x64
 #define PS2_DATA_PORT   0x60
