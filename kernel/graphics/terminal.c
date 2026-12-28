@@ -1,3 +1,4 @@
+#include "../device/tty.h"
 #include "graphics.h"
 
 /*
@@ -165,7 +166,7 @@ static void ln(uint32_t background, font_t font) {
 
 
 
-void Putchar(char c, uint32_t foreground, uint32_t background, font_t font) {
+void term_draw_char(char c, uint32_t foreground, uint32_t background, font_t font) {
     serial_putchar(c); // inject into the output system to capture os output
     if (framebuffer_pb == NULL)
         return;
@@ -271,4 +272,6 @@ void Putchar(char c, uint32_t foreground, uint32_t background, font_t font) {
     }
 }
 
-
+void Putchar(char c, uint32_t foreground, uint32_t background, font_t font) {
+    tty_put(c, foreground, background, font);
+}

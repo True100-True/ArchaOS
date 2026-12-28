@@ -5,7 +5,6 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include "../graphics/graphics.h"
-#include "../device/tty.h"
 
 uint64_t cursor_x = 0;
 uint64_t cursor_y = 0;
@@ -229,11 +228,11 @@ static void print_uint(unsigned int value) {
     if (value >= 10)
         print_uint(value / 10);
 
-    tty_putc('0' + (value % 10));
+    Putchar('0' + (value % 10), STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
 }
 static void print_int(int value) {
     if (value < 0) {
-        tty_putc('-');
+        Putchar('-', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
         unsigned int n = 0u - (unsigned int)value;
         print_uint(n);
     } else {
@@ -241,15 +240,18 @@ static void print_int(int value) {
     }
 }
 static void print_hex(unsigned int value) {
-    tty_putc('0');
-    tty_putc('x');
+    Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+    Putchar('x', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
     for (int i = 7; i >= 0; i--) {
-        tty_putc(hex_chars[(value >> (i * 4)) & 0xF]);
+        Putchar(
+            hex_chars[(value >> (i * 4)) & 0xF],
+            STDIO_FOREGROUND, STDIO_BACKGROUND, current_font
+        );
     }
 }
 static void print_char(const char* to_print ) {
     while (*to_print) {
-        tty_putc(*to_print);
+        Putchar(*to_print, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
         to_print++;
     }
 }
@@ -257,7 +259,7 @@ static void print_u64(uint64_t value) {
     char buf[20]; 
     int i = 0; 
     if (value == 0) { 
-        tty_putc('0'); 
+        Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
         return; 
     } 
     while (value) { 
@@ -265,13 +267,16 @@ static void print_u64(uint64_t value) {
         value /= 10; 
     } 
     while (i--) 
-    tty_putc(buf[i]); 
+    Putchar(buf[i], STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
 }
 static void print_u64_hex(uint64_t value) {
-    tty_putc('0');
-    tty_putc('x');
+    Putchar('0', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+    Putchar('x', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
     for (int i = 15; i >= 0; i--) {
-        tty_putc(hex_chars[(value >> (i * 4)) & 0xF]);
+        Putchar(
+            hex_chars[(value >> (i * 4)) & 0xF],
+            STDIO_FOREGROUND, STDIO_BACKGROUND, current_font
+        );
     }
 }
 
@@ -294,7 +299,7 @@ void vaprint(const char *format, va_list args) {
         return;
     while(*format) {
         if (*format != '%') {
-            tty_putc(*format); // default background and foreground
+            Putchar(*format, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); // default background and foreground
             format++;
             continue;
         }
@@ -331,15 +336,15 @@ void vaprint(const char *format, va_list args) {
                     print_u64_hex(value);
                     format += 2;
                 } else {
-                    tty_putc('%');
-                    tty_putc('l');
+                    Putchar('%', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+                    Putchar('l', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
                     format++;
                 }
                 break;
             } case '%': break;
             default:
-                tty_putc('%');
-                tty_putc(*format);
+                Putchar('%', STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+                Putchar(*format, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
                 format += 2;
                 continue; // idk how this behaves in switch (skips while OR switch)
         }
@@ -440,7 +445,7 @@ void format(char *buffer, size_t size, const char *fmt, ...) {
 }
 
 void putchar(char c) {
-    tty_putc(c); 
+    Putchar(c, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font); 
 }
 
 void print_hex_(unsigned int num) {
