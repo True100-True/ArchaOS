@@ -36,6 +36,8 @@ void init_graphics(framebuffer_t *framebuffer);
 void put_pixel(uint32_t x, uint32_t y, uint32_t color);
 void draw_line(uint32_t sx, uint32_t sy, uint32_t dx, uint32_t dy, uint32_t color);
 void Putchar(char c, uint32_t foreground, uint32_t background, font_t font);
+/* Draws on the framebuffer. Only the tty should call this. */
+void term_draw_char(char c, uint32_t foreground, uint32_t background, font_t font);
 void fill_rect(uint32_t sx, uint32_t sy, uint32_t dx, uint32_t dy, uint32_t color);
 void term_init();
 

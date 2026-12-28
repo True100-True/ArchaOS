@@ -4,9 +4,9 @@
 #include "../graphics/graphics.h"
 #include "../lib/stdio.h"
 
-void tty_putc(char c)
+void tty_put(char c, uint32_t foreground, uint32_t background, font_t font)
 {
-    Putchar(c, STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
+    term_draw_char(c, foreground, background, font);
 }
 
 static int64_t tty_callback(enum device_operation operation,
@@ -19,7 +19,7 @@ static int64_t tty_callback(enum device_operation operation,
         return 0;
 
     for (size_t i = 0; i < size; ++i)
-        tty_putc(bytes[i]);
+        tty_put(bytes[i], STDIO_FOREGROUND, STDIO_BACKGROUND, current_font);
     return (int64_t)size;
 }
 
