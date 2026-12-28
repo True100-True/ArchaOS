@@ -14,9 +14,7 @@
 enum stream_kind {
     STREAM_FREE,
     STREAM_FILE,
-    STREAM_DEVICE,
-    STREAM_CONSOLE_IN,
-    STREAM_CONSOLE_OUT
+    STREAM_DEVICE
 };
 
 typedef struct stream_handle {
@@ -30,11 +28,21 @@ typedef struct stream_handle {
     } target;
 } stream_handle;
 
-static stream_handle handles[STREAM_FD_COUNT] = {
-    [STREAM_STDIN] = { .kind = STREAM_CONSOLE_IN, .access = STREAM_O_RDONLY },
-    [STREAM_STDOUT] = { .kind = STREAM_CONSOLE_OUT, .access = STREAM_O_WRONLY },
-    [STREAM_STDERR] = { .kind = STREAM_CONSOLE_OUT, .access = STREAM_O_WRONLY }
-};
+static stream_handle handles[STREAM_FD_COUNT];
+
+int stream_init_std(const char *path)
+{
+    device *console = device_find(path);
+    if (console == NULL)
+        return -1;
+
+    for (uint64_t fd = STREAM_STDIN; fd <= STREAM_STDERR; ++fd) {
+        handles[fd].kind = STREAM_DEVICE;
+        handles[fd].access = fd == STREAM_STDIN ? STREAM_O_RDONLY : STREAM_O_WRONLY;
+        handles[fd].target.device = console;
+    }
+    return 0;
+}
 
 static stream_handle *get_handle(uint64_t fd)
 {
@@ -138,10 +146,6 @@ int64_t stream_read(uint64_t fd, void *buffer, size_t size)
 
     if (handle->kind == STREAM_DEVICE)
         return device_read(handle->target.device, buffer, size);
-    if (handle->kind == STREAM_CONSOLE_IN) {
-        device *input = device_find("/dev/stdin");
-        return input == NULL ? 0 : device_read(input, buffer, size);
-    }
     if (handle->kind != STREAM_FILE)
         return -1;
 
@@ -174,12 +178,6 @@ int64_t stream_write(uint64_t fd, const void *buffer, size_t size)
 
     if (handle->kind == STREAM_DEVICE)
         return device_write(handle->target.device, buffer, size);
-    if (handle->kind == STREAM_CONSOLE_OUT) {
-        const uint8_t *bytes = buffer;
-        for (size_t i = 0; i < size; ++i)
-            putchar((char)bytes[i]);
-        return (int64_t)size;
-    }
     if (handle->kind != STREAM_FILE)
         return -1;
 
