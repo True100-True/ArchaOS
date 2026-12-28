@@ -13,8 +13,11 @@ ArchaOS is in early development, targetting to have UNIX-like experience with in
 Its ment to be available for anybody free of charge.
 In this stage its useless, doesn't have proper userspace or any IO at all.
 
-Version: 0.1.5 -- WIP
-Bootloader: 0.0.4
+<br><br>
+
+Version: 0.1.5 -- WIP <br>
+Bootloader: 0.0.4 <br>
+Playground: 0.0.1 <br>
 
 ##### Notes
 
@@ -38,13 +41,13 @@ Bootloader: 0.0.4
 - [X] Memory handling
 - [X] interrupts
 - [X] kernel side syscalls
-- [ ] threads
-- [ ] scheduler
+- [X] threads
+- [X] scheduler
 - [ ] Primitive graphics
 
 **Userspace (playground)**
 
-- [ ] Playground
+- [X] Playground
 - [ ] syscall's
 - [ ] Userland
 - [ ] Driverland
@@ -272,17 +275,24 @@ And you are finished! Enjoy totaly useless OS!
 
 ### Credit
 
-**The Basekernel Operating System Kernel** at https://github.com/dthain/basekernel
-    For amazing kernel, and readable kernel. Thanks so much.
+**The Basekernel Operating System Kernel** at https://github.com/dthain/basekernel <br>
+&nbsp;&nbsp;&nbsp;&nbsp;For amazing kernel, and readable kernel. Thanks so much. <br>
 
-**OSDev** at https://osdev.org
-    For documentation about machine behavior
+**OSDev** at https://osdev.org <br>
+&nbsp;&nbsp;&nbsp;&nbsp;For documentation about machine behavior <br>
 
-**uefi.org** at https://uefi.org
-    For UEFI documentation.
+**uefi.org** at https://uefi.org <br>
+&nbsp;&nbsp;&nbsp;&nbsp;For UEFI documentation. <br>
 
-**Intel manuals** at https://intel.com
-    For documenting the x86_64 architecture
+**Intel manuals** at https://intel.com <br>
+&nbsp;&nbsp;&nbsp;&nbsp;For documenting the x86_64 architecture <br>
+
+### Contributors
+
+**Thanks to everyone who has helped with this project!**
+<br>
+<br>
+**[Contributors](https://github.com/True100-True/ArchaOS/graphs/contributors)**
 
 ### Software Requirements
 
